@@ -12,6 +12,24 @@
     h1, h2 { margin-top: 0; color: #f4f4f5; }
     input, button { padding: 10px 14px; border-radius: 8px; border: 1px solid #3f3f46; background: #09090b; color: #fff; font-size: 16px; }
     button { background: #7f1d1d; border-color: #991b1b; cursor: pointer; font-weight: 600; }
+    .hero { display: flex; gap: 16px; align-items: center; }
+    .avatar-frame {
+      position: relative; width: 112px; height: 112px; flex-shrink: 0;
+      border-radius: 14px; padding: 3px;
+      background: linear-gradient(145deg, #52525b, #27272a);
+      box-shadow: 0 0 0 1px #3f3f46, 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+    .avatar-frame::before {
+      content: ""; position: absolute; inset: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+      pointer-events: none; z-index: 2;
+    }
+    .avatar-frame img {
+      width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%;
+      border-radius: 11px; display: block;
+    }
+    .avatar-frame[data-pain="warn"] { background: linear-gradient(145deg, #b45309, #451a03); }
+    .avatar-frame[data-pain="crit"] { background: linear-gradient(145deg, #dc2626, #450a0a); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 12px; }
     .stat { background: #141416; border: 1px solid #2e2e34; border-radius: 8px; padding: 10px; text-align: center; }
     .stat .val { font-size: 22px; font-weight: bold; }
@@ -31,8 +49,15 @@
     </div>
 
     <div id="sheet" style="display:none;">
-      <h2 id="p-name"></h2>
-      <p id="p-concept" style="color:#a1a1aa;"></p>
+      <div class="hero">
+        <div id="avatar-wrap" class="avatar-frame" style="display:none;">
+          <img id="p-avatar" alt="Аватар" />
+        </div>
+        <div>
+          <h2 id="p-name" style="margin-bottom:4px;"></h2>
+          <p id="p-concept" style="color:#a1a1aa; margin:0;"></p>
+        </div>
+      </div>
 
       <div id="sec-stats" class="section" style="display:none;">
         <h3>Характеристики</h3>
@@ -71,8 +96,14 @@
     const modNum = (v) => (v <= 2 ? -2 : v === 3 ? -1 : v === 4 ? 0 : v <= 6 ? 1 : 2);
     const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
+    function getStatVal(stats, statKey) {
+      if (!stats) return 3;
+      if (statKey === "intel") return stats.int ?? stats.intel ?? 3;
+      return stats[statKey] ?? 3;
+    }
+
     function calcSkill(r, stats) {
-      const baseMod = modNum(Number(stats?.[r.stat] ?? 3));
+      const baseMod = modNum(Number(getStatVal(stats, r.stat)));
       if (!r.has_bonus) return fmt(baseMod);
       const raw = String(r.bonus || "").trim();
       if (/^[+-]?\d+$/.test(raw)) return fmt(baseMod + Number(raw));
@@ -92,6 +123,20 @@
       document.getElementById("sheet").style.display = "block";
       document.getElementById("p-name").textContent = data.name;
       document.getElementById("p-concept").textContent = data.concept || "";
+
+      const avWrap = document.getElementById("avatar-wrap");
+      const av = document.getElementById("p-avatar");
+      if (data.avatar_url) {
+        av.src = data.avatar_url;
+        av.alt = data.name || "Аватар";
+        avWrap.style.display = "block";
+        const pain = String(data.pain_status || "").toLowerCase();
+        if (pain.includes("крит") || pain.includes("важ") || pain.includes("при смерт")) avWrap.dataset.pain = "crit";
+        else if (pain.includes("поранен") || pain.includes("біль") || pain.includes("стрес")) avWrap.dataset.pain = "warn";
+        else delete avWrap.dataset.pain;
+      } else {
+        avWrap.style.display = "none";
+      }
 
       let shown = false;
       if (data.show_stats && data.stats) {
