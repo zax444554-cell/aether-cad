@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHER-CAD — GM</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./skills-template.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; background: #111114; color: #e4e4e7; margin: 0; padding: 20px; }
     .wrap { max-width: 980px; margin: 0 auto; }
@@ -68,7 +69,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">
           <h3 style="margin:0;">Рядки характеристик і навичок</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="ghost" onclick="seedDefaults()">Заповнити шаблон</button>
+            <button type="button" class="ghost" onclick="seedDefaults()">Скинути шаблон</button>
             <button type="button" class="ghost" onclick="addSkillRow()">+ Рядок</button>
           </div>
         </div>
@@ -105,14 +106,6 @@
 
     const STAT_KEYS = ["str","dex","con","intel","wis","cha","will"];
     const STAT_LABELS = { str:"Сила", dex:"Спритність", con:"Статура", intel:"Інтелект", wis:"Мудрість", cha:"Харизма", will:"Воля" };
-    const DEFAULT_ROWS = [
-      { name:"Воля", stat:"will", has_bonus:false, bonus:"+0", visible:true },
-      { name:"Концентрація", stat:"will", has_bonus:false, bonus:"+0", visible:true },
-      { name:"Стійкість", stat:"will", has_bonus:false, bonus:"+0", visible:true },
-      { name:"Атлетика", stat:"str", has_bonus:false, bonus:"+0", visible:false },
-      { name:"Аркана", stat:"intel", has_bonus:false, bonus:"+0", visible:false },
-      { name:"Увага", stat:"wis", has_bonus:false, bonus:"+0", visible:false }
-    ];
 
     let pass = "", list = [], current = null, rows = [];
     const textFields = [
@@ -159,21 +152,19 @@
       current = c;
       textFields.forEach(k => { document.getElementById(k).value = c[k] ?? ""; });
       checks.forEach(k => { document.getElementById(k).checked = Boolean(c[k]); });
-      rows = Array.isArray(c.skills_json) && c.skills_json.length
-        ? c.skills_json.map(x => ({ name:x.name||"", stat:x.stat||"will", has_bonus:Boolean(x.has_bonus), bonus:x.bonus||"+0", visible:x.visible !== false }))
-        : DEFAULT_ROWS.map(x => ({ ...x }));
+      rows = window.mergeRowsWithDefaults(c.skills_json);
       renderSkills();
       document.getElementById("msg").textContent = "";
       document.getElementById("err").textContent = "";
     }
 
     function seedDefaults() {
-      rows = DEFAULT_ROWS.map(x => ({ ...x }));
+      rows = window.mergeRowsWithDefaults([]);
       renderSkills();
     }
 
     function addSkillRow() {
-      rows.push({ name:"Новий рядок", stat:"intel", has_bonus:false, bonus:"+0", visible:true });
+      rows.push({ name: "Новий рядок", stat: "intel", has_bonus: false, bonus: "+0", visible: true });
       renderSkills();
     }
 
@@ -186,7 +177,7 @@
       const box = document.getElementById("skills-list");
       box.innerHTML = rows.map((r, i) => `
         <div class="skill-row">
-          <input value="${r.name.replace(/"/g, "&quot;")}" onchange="rows[${i}].name=this.value" placeholder="Назва" />
+          <input value="${String(r.name || "").replace(/"/g, "&quot;")}" onchange="rows[${i}].name=this.value" placeholder="Назва" />
           <select onchange="rows[${i}].stat=this.value; renderSkills()">
             ${STAT_KEYS.map(k => `<option value="${k}" ${r.stat===k?"selected":""}>${STAT_LABELS[k]}</option>`).join("")}
           </select>
@@ -208,6 +199,7 @@
       document.getElementById("msg").textContent = "";
       document.getElementById("err").textContent = "";
 
+      const overrides = rows.filter(r => r.has_bonus || r.visible === false);
       const payload = {
         access_code: document.getElementById("access_code").value.trim(),
         name: document.getElementById("name").value.trim(),
@@ -215,7 +207,7 @@
         ac: Number(document.getElementById("ac").value || 10),
         pain_status: document.getElementById("pain_status").value,
         gear: document.getElementById("gear").value,
-        skills_json: rows,
+        skills_json: overrides,
         str: Number(document.getElementById("str").value || 3),
         dex: Number(document.getElementById("dex").value || 3),
         con: Number(document.getElementById("con").value || 3),
