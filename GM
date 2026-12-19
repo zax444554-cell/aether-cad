@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER-CAD — GM</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111114; color: #e4e4e7; margin: 0; padding: 20px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .card { background: #1b1b20; border: 1px solid #2e2e36; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #a1a1aa; }
+    input, textarea, select { padding: 8px 10px; border-radius: 8px; border: 1px solid #3f3f46; background: #0d0d10; color: #fff; }
+    .checks { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
+    .checks label { flex-direction: row; align-items: center; color: #e4e4e7; }
+    button { padding: 10px 16px; border-radius: 8px; border: 0; background: #7f1d1d; color: #fff; font-weight: 600; cursor: pointer; }
+    button:hover { background: #991b1b; }
+    .msg { color: #86efac; margin-top: 8px; }
+    .err { color: #f87171; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="auth-card" class="card">
+      <h2>Доступ Майстра (GM)</h2>
+      <div class="row">
+        <label>Код майстра <input id="gm-pass" type="password" placeholder="OVERLORD-..." /></label>
+      </div>
+      <br />
+      <button onclick="loginGM()">Увійти</button>
+      <div id="auth-err" class="err"></div>
+    </div>
+
+    <div id="panel" style="display:none;">
+      <div class="card">
+        <div class="row">
+          <label>Персонаж <select id="char-select" onchange="pickChar()"></select></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <label>Код гравця <input id="access_code" /></label>
+          <label>Ім'я <input id="name" /></label>
+          <label>КЗ <input id="ac" type="number" /></label>
+          <label>Стан болю <input id="pain_status" /></label>
+        </div>
+        <label style="margin-top:10px;">Концепт <input id="concept" /></label>
+
+        <div class="row">
+          <label>Сил <input id="str" type="number" /></label>
+          <label>Спр <input id="dex" type="number" /></label>
+          <label>Стат <input id="con" type="number" /></label>
+          <label>Інт <input id="intel" type="number" /></label>
+          <label>Мудр <input id="wis" type="number" /></label>
+          <label>Хар <input id="cha" type="number" /></label>
+          <label>Воля <input id="will" type="number" /></label>
+        </div>
+
+        <label style="margin-top:10px;">Спорядження <textarea id="gear" rows="3"></textarea></label>
+
+        <h3 style="margin-top:16px;">Приховано</h3>
+        <div class="row">
+          <label>ПЗ <input id="hp_hidden" type="number" /></label>
+          <label>Пасивне сприйняття <input id="passive_perception_hidden" type="number" /></label>
+          <label>Аура <input id="aura_coeff_hidden" type="number" step="0.1" /></label>
+        </div>
+        <label style="margin-top:10px;">Нотатки GM <textarea id="gm_notes" rows="2"></textarea></label>
+
+        <div class="checks">
+          <label><input type="checkbox" id="show_stats" /> Характеристики</label>
+          <label><input type="checkbox" id="show_ac" /> КЗ</label>
+          <label><input type="checkbox" id="show_pain" /> Шкала болю</label>
+          <label><input type="checkbox" id="show_gear" /> Спорядження</label>
+          <label><input type="checkbox" id="show_skills" /> Навички</label>
+        </div>
+
+        <br />
+        <button onclick="saveGM()">Зберегти</button>
+        <div id="msg" class="msg"></div>
+        <div id="err" class="err"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://ТВІЙ_ПРОЄКТ.supabase.co";
+    const SUPABASE_KEY = "ТВІЙ_ANON_PUBLIC_KEY";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let pass = "";
+    let list = [];
+    let current = null;
+
+    const textFields = [
+      "access_code","name","concept","ac","pain_status","gear",
+      "str","dex","con","intel","wis","cha","will",
+      "hp_hidden","passive_perception_hidden","aura_coeff_hidden","gm_notes"
+    ];
+    const checks = ["show_stats","show_ac","show_pain","show_gear","show_skills"];
+
+    async function loginGM() {
+      document.getElementById("auth-err").textContent = "";
+      pass = document.getElementById("gm-pass").value.trim();
+      const { data, error } = await db.rpc("gm_list_characters", { p_pass: pass });
+      if (error) {
+        document.getElementById("auth-err").textContent = "Невірний код або функція ще не створена.";
+        return;
+      }
+      list = data || [];
+      document.getElementById("auth-card").style.display = "none";
+      document.getElementById("panel").style.display = "block";
+      const sel = document.getElementById("char-select");
+      sel.innerHTML = list.map(c => `<option value="${c.id}">${c.name} (${c.access_code})</option>`).join("");
+      if (list.length) fill(list[0]);
+    }
+
+    function pickChar() {
+      const id = document.getElementById("char-select").value;
+      const found = list.find(c => c.id === id);
+      if (found) fill(found);
+    }
+
+    function fill(c) {
+      current = c;
+      textFields.forEach(k => { document.getElementById(k).value = c[k] ?? ""; });
+      checks.forEach(k => { document.getElementById(k).checked = Boolean(c[k]); });
+      document.getElementById("msg").textContent = "";
+      document.getElementById("err").textContent = "";
+    }
+
+    async function saveGM() {
+      if (!current) return;
+      document.getElementById("msg").textContent = "";
+      document.getElementById("err").textContent = "";
+
+      const payload = {
+        access_code: document.getElementById("access_code").value.trim(),
+        name: document.getElementById("name").value.trim(),
+        concept: document.getElementById("concept").value,
+        ac: Number(document.getElementById("ac").value || 10),
+        pain_status: document.getElementById("pain_status").value,
+        gear: document.getElementById("gear").value,
+        str: Number(document.getElementById("str").value || 3),
+        dex: Number(document.getElementById("dex").value || 3),
+        con: Number(document.getElementById("con").value || 3),
+        intel: Number(document.getElementById("intel").value || 3),
+        wis: Number(document.getElementById("wis").value || 3),
+        cha: Number(document.getElementById("cha").value || 3),
+        will: Number(document.getElementById("will").value || 3),
+        hp_hidden: Number(document.getElementById("hp_hidden").value || 0),
+        passive_perception_hidden: Number(document.getElementById("passive_perception_hidden").value || 0),
+        aura_coeff_hidden: Number(document.getElementById("aura_coeff_hidden").value || 0),
+        gm_notes: document.getElementById("gm_notes").value
+      };
+      checks.forEach(k => { payload[k] = document.getElementById(k).checked; });
+
+      const { error } = await db.rpc("gm_update_character", {
+        p_pass: pass,
+        p_id: current.id,
+        p_data: payload
+      });
+
+      if (error) {
+        document.getElementById("err").textContent = error.message;
+        return;
+      }
+      document.getElementById("msg").textContent = "Збережено.";
+      const { data } = await db.rpc("gm_list_characters", { p_pass: pass });
+      list = data || list;
+      current = list.find(c => c.id === current.id) || current;
+    }
+  </script>
+</body>
+</html>
