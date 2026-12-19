@@ -85,8 +85,8 @@
   </div>
 
   <script>
-    const SUPABASE_URL = "https://ТВІЙ_ПРОЄКТ.supabase.co";
-    const SUPABASE_KEY = "ТВІЙ_ANON_PUBLIC_KEY";
+    const SUPABASE_URL = "https://zduplzwgetcspmjciznm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_wYTIpjSnCiiliujbe-wPPQ_G3Vt8K3Q";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let pass = "";
