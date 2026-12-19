@@ -7,17 +7,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: system-ui, sans-serif; background: #111114; color: #e4e4e7; margin: 0; padding: 20px; }
-    .wrap { max-width: 860px; margin: 0 auto; }
+    .wrap { max-width: 980px; margin: 0 auto; }
     .card { background: #1b1b20; border: 1px solid #2e2e36; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
     .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #a1a1aa; }
     input, textarea, select { padding: 8px 10px; border-radius: 8px; border: 1px solid #3f3f46; background: #0d0d10; color: #fff; }
     .checks { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
     .checks label { flex-direction: row; align-items: center; color: #e4e4e7; }
-    button { padding: 10px 16px; border-radius: 8px; border: 0; background: #7f1d1d; color: #fff; font-weight: 600; cursor: pointer; }
+    button { padding: 9px 14px; border-radius: 8px; border: 0; background: #7f1d1d; color: #fff; font-weight: 600; cursor: pointer; }
     button:hover { background: #991b1b; }
+    button.ghost { background: #27272a; }
+    button.ghost:hover { background: #3f3f46; }
     .msg { color: #86efac; margin-top: 8px; }
     .err { color: #f87171; margin-top: 8px; }
+    .skill-row { display: grid; grid-template-columns: 1.4fr 0.9fr 0.6fr 0.9fr 0.8fr 0.9fr auto; gap: 8px; align-items: center; margin-top: 8px; background: #141418; padding: 8px; border-radius: 8px; border: 1px solid #26262e; }
+    .pill { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #27272a; text-align: center; }
+    @media (max-width: 820px) { .skill-row { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
 <body>
@@ -25,7 +30,7 @@
     <div id="auth-card" class="card">
       <h2>Доступ Майстра (GM)</h2>
       <div class="row">
-        <label>Код майстра <input id="gm-pass" type="password" placeholder="Пароль" /></label>
+        <label>Код майстра <input id="gm-pass" type="password" placeholder="OVERLORD-..." /></label>
       </div>
       <br />
       <button onclick="loginGM()">Увійти</button>
@@ -49,18 +54,27 @@
         <label style="margin-top:10px;">Концепт <input id="concept" /></label>
 
         <div class="row">
-          <label>Сил <input id="str" type="number" /></label>
-          <label>Спр <input id="dex" type="number" /></label>
-          <label>Стат <input id="con" type="number" /></label>
-          <label>Інт <input id="intel" type="number" /></label>
-          <label>Мудр <input id="wis" type="number" /></label>
-          <label>Хар <input id="cha" type="number" /></label>
-          <label>Воля <input id="will" type="number" /></label>
+          <label>Сил <input id="str" type="number" oninput="renderSkills()" /></label>
+          <label>Спр <input id="dex" type="number" oninput="renderSkills()" /></label>
+          <label>Стат <input id="con" type="number" oninput="renderSkills()" /></label>
+          <label>Інт <input id="intel" type="number" oninput="renderSkills()" /></label>
+          <label>Мудр <input id="wis" type="number" oninput="renderSkills()" /></label>
+          <label>Хар <input id="cha" type="number" oninput="renderSkills()" /></label>
+          <label>Воля <input id="will" type="number" oninput="renderSkills()" /></label>
         </div>
 
         <label style="margin-top:10px;">Спорядження <textarea id="gear" rows="3"></textarea></label>
 
-        <h3 style="margin-top:16px;">Приховано</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">
+          <h3 style="margin:0;">Рядки характеристик і навичок</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="ghost" onclick="seedDefaults()">Заповнити шаблон</button>
+            <button type="button" class="ghost" onclick="addSkillRow()">+ Рядок</button>
+          </div>
+        </div>
+        <div id="skills-list"></div>
+
+        <h3 style="margin-top:18px;">Приховано</h3>
         <div class="row">
           <label>ПЗ <input id="hp_hidden" type="number" /></label>
           <label>Пасивне сприйняття <input id="passive_perception_hidden" type="number" /></label>
@@ -73,7 +87,7 @@
           <label><input type="checkbox" id="show_ac" /> КЗ</label>
           <label><input type="checkbox" id="show_pain" /> Шкала болю</label>
           <label><input type="checkbox" id="show_gear" /> Спорядження</label>
-          <label><input type="checkbox" id="show_skills" /> Навички</label>
+          <label><input type="checkbox" id="show_skills" /> Навички (рядки)</label>
         </div>
 
         <br />
@@ -89,10 +103,18 @@
     const SUPABASE_KEY = "sb_publishable_wYTIpjSnCiiliujbe-wPPQ_G3Vt8K3Q";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    let pass = "";
-    let list = [];
-    let current = null;
+    const STAT_KEYS = ["str","dex","con","intel","wis","cha","will"];
+    const STAT_LABELS = { str:"Сила", dex:"Спритність", con:"Статура", intel:"Інтелект", wis:"Мудрість", cha:"Харизма", will:"Воля" };
+    const DEFAULT_ROWS = [
+      { name:"Воля", stat:"will", has_bonus:false, bonus:"+0", visible:true },
+      { name:"Концентрація", stat:"will", has_bonus:false, bonus:"+0", visible:true },
+      { name:"Стійкість", stat:"will", has_bonus:false, bonus:"+0", visible:true },
+      { name:"Атлетика", stat:"str", has_bonus:false, bonus:"+0", visible:false },
+      { name:"Аркана", stat:"intel", has_bonus:false, bonus:"+0", visible:false },
+      { name:"Увага", stat:"wis", has_bonus:false, bonus:"+0", visible:false }
+    ];
 
+    let pass = "", list = [], current = null, rows = [];
     const textFields = [
       "access_code","name","concept","ac","pain_status","gear",
       "str","dex","con","intel","wis","cha","will",
@@ -100,12 +122,24 @@
     ];
     const checks = ["show_stats","show_ac","show_pain","show_gear","show_skills"];
 
+    const modNum = (v) => (v <= 2 ? -2 : v === 3 ? -1 : v === 4 ? 0 : v <= 6 ? 1 : 2);
+    const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+    function calcRow(r) {
+      const base = Number(document.getElementById(r.stat)?.value || 3);
+      const baseMod = modNum(base);
+      if (!r.has_bonus) return fmt(baseMod);
+      const raw = String(r.bonus || "").trim();
+      if (/^[+-]?\d+$/.test(raw)) return fmt(baseMod + Number(raw));
+      return `${fmt(baseMod)} ${raw.startsWith("+") || raw.startsWith("-") ? raw : "+" + raw}`;
+    }
+
     async function loginGM() {
       document.getElementById("auth-err").textContent = "";
       pass = document.getElementById("gm-pass").value.trim();
       const { data, error } = await db.rpc("gm_list_characters", { p_pass: pass });
       if (error) {
-        document.getElementById("auth-err").textContent = "Невірний код або функція ще не створена.";
+        document.getElementById("auth-err").textContent = "Невірний код або функція не створена.";
         return;
       }
       list = data || [];
@@ -117,8 +151,7 @@
     }
 
     function pickChar() {
-      const id = document.getElementById("char-select").value;
-      const found = list.find(c => c.id === id);
+      const found = list.find(c => c.id === document.getElementById("char-select").value);
       if (found) fill(found);
     }
 
@@ -126,8 +159,48 @@
       current = c;
       textFields.forEach(k => { document.getElementById(k).value = c[k] ?? ""; });
       checks.forEach(k => { document.getElementById(k).checked = Boolean(c[k]); });
+      rows = Array.isArray(c.skills_json) && c.skills_json.length
+        ? c.skills_json.map(x => ({ name:x.name||"", stat:x.stat||"will", has_bonus:Boolean(x.has_bonus), bonus:x.bonus||"+0", visible:x.visible !== false }))
+        : DEFAULT_ROWS.map(x => ({ ...x }));
+      renderSkills();
       document.getElementById("msg").textContent = "";
       document.getElementById("err").textContent = "";
+    }
+
+    function seedDefaults() {
+      rows = DEFAULT_ROWS.map(x => ({ ...x }));
+      renderSkills();
+    }
+
+    function addSkillRow() {
+      rows.push({ name:"Новий рядок", stat:"intel", has_bonus:false, bonus:"+0", visible:true });
+      renderSkills();
+    }
+
+    function removeSkillRow(i) {
+      rows.splice(i, 1);
+      renderSkills();
+    }
+
+    function renderSkills() {
+      const box = document.getElementById("skills-list");
+      box.innerHTML = rows.map((r, i) => `
+        <div class="skill-row">
+          <input value="${r.name.replace(/"/g, "&quot;")}" onchange="rows[${i}].name=this.value" placeholder="Назва" />
+          <select onchange="rows[${i}].stat=this.value; renderSkills()">
+            ${STAT_KEYS.map(k => `<option value="${k}" ${r.stat===k?"selected":""}>${STAT_LABELS[k]}</option>`).join("")}
+          </select>
+          <label style="flex-direction:row;align-items:center;gap:4px;margin:0;">
+            <input type="checkbox" ${r.has_bonus?"checked":""} onchange="rows[${i}].has_bonus=this.checked; renderSkills()" /> Бонус
+          </label>
+          <input value="${String(r.bonus||"").replace(/"/g, "&quot;")}" onchange="rows[${i}].bonus=this.value; renderSkills()" placeholder="+2 або +1d4" />
+          <div class="pill">Разом: ${calcRow(r)}</div>
+          <label style="flex-direction:row;align-items:center;gap:4px;margin:0;">
+            <input type="checkbox" ${r.visible?"checked":""} onchange="rows[${i}].visible=this.checked" /> Гравець
+          </label>
+          <button type="button" class="ghost" onclick="removeSkillRow(${i})">✕</button>
+        </div>
+      `).join("");
     }
 
     async function saveGM() {
@@ -142,6 +215,7 @@
         ac: Number(document.getElementById("ac").value || 10),
         pain_status: document.getElementById("pain_status").value,
         gear: document.getElementById("gear").value,
+        skills_json: rows,
         str: Number(document.getElementById("str").value || 3),
         dex: Number(document.getElementById("dex").value || 3),
         con: Number(document.getElementById("con").value || 3),
@@ -156,16 +230,8 @@
       };
       checks.forEach(k => { payload[k] = document.getElementById(k).checked; });
 
-      const { error } = await db.rpc("gm_update_character", {
-        p_pass: pass,
-        p_id: current.id,
-        p_data: payload
-      });
-
-      if (error) {
-        document.getElementById("err").textContent = error.message;
-        return;
-      }
+      const { error } = await db.rpc("gm_update_character", { p_pass: pass, p_id: current.id, p_data: payload });
+      if (error) { document.getElementById("err").textContent = error.message; return; }
       document.getElementById("msg").textContent = "Збережено.";
       const { data } = await db.rpc("gm_list_characters", { p_pass: pass });
       list = data || list;
