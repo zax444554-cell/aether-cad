@@ -52,7 +52,10 @@
           <label>КЗ <input id="ac" type="number" /></label>
           <label>Стан болю <input id="pain_status" /></label>
         </div>
-        <label style="margin-top:10px;">Концепт <input id="concept" /></label>
+        <div class="row">
+          <label>Концепт <input id="concept" /></label>
+          <label>Аватар <input id="avatar_url" placeholder="./avatars/myroslava.jpg" /></label>
+        </div>
 
         <div class="row">
           <label>Сил <input id="str" type="number" oninput="renderSkills()" /></label>
@@ -109,7 +112,7 @@
 
     let pass = "", list = [], current = null, rows = [];
     const textFields = [
-      "access_code","name","concept","ac","pain_status","gear",
+      "access_code","name","concept","avatar_url","ac","pain_status","gear",
       "str","dex","con","intel","wis","cha","will",
       "hp_hidden","passive_perception_hidden","aura_coeff_hidden","gm_notes"
     ];
@@ -204,6 +207,7 @@
         access_code: document.getElementById("access_code").value.trim(),
         name: document.getElementById("name").value.trim(),
         concept: document.getElementById("concept").value,
+        avatar_url: document.getElementById("avatar_url").value.trim(),
         ac: Number(document.getElementById("ac").value || 10),
         pain_status: document.getElementById("pain_status").value,
         gear: document.getElementById("gear").value,
