@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AETHER-CAD — Лист персонажа</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./skills-template.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; background: #141416; color: #e4e4e7; margin: 0; padding: 24px; }
     .card { max-width: 640px; margin: 0 auto; background: #1e1e22; border: 1px solid #2e2e34; border-radius: 12px; padding: 20px; }
@@ -102,7 +103,8 @@
         document.getElementById("sec-stats").style.display = "block";
       }
 
-      const visibleSkills = (data.skills || []).filter(r => r.visible !== false);
+      const mergedSkills = window.mergeRowsWithDefaults(data.skills);
+      const visibleSkills = mergedSkills.filter(r => r.visible !== false);
       if (data.show_skills && visibleSkills.length) {
         shown = true;
         document.getElementById("skills-list").innerHTML = visibleSkills
