@@ -93,15 +93,25 @@
     const SUPABASE_KEY = "sb_publishable_wYTIpjSnCiiliujbe-wPPQ_G3Vt8K3Q";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const modNum = (v) => (v <= 2 ? -2 : v === 3 ? -1 : v === 4 ? 0 : v <= 6 ? 1 : 2);
+    const modNum = (v) => {
+    const n = Number(v);
+      if (Number.isNaN(n)) return 0;
+      if (n <= 2) return -2;
+      if (n === 3) return -1;
+      if (n === 4) return 0;
+      if (n <= 6) return 1;
+      if (n <= 8) return 2;
+      return Math.floor((n - 3) / 2);
+     }
+    
     const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
     function getStatVal(stats, statKey) {
       if (!stats) return 3;
-      if (statKey === "intel") return stats.int ?? stats.intel ?? 3;
-      return stats[statKey] ?? 3;
+      if (statKey === "intel" || statKey === "int") return stats.int ?? stats.intel ?? 3;
+    return stats[statKey] ?? 3;
     }
-
+    
     function calcSkill(r, stats) {
       const baseMod = modNum(Number(getStatVal(stats, r.stat)));
       if (!r.has_bonus) return fmt(baseMod);
