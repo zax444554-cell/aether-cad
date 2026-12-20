@@ -54,7 +54,7 @@
         </div>
         <div class="row">
           <label>Концепт <input id="concept" /></label>
-          <label>Аватар <input id="avatar_url" placeholder="./avatars/myroslava.jpg" /></label>
+          <label>Аватар <input id="avatar_url" placeholder="./avatars/miroslava.jpeg" /></label>
         </div>
 
         <div class="row">
@@ -118,11 +118,21 @@
     ];
     const checks = ["show_stats","show_ac","show_pain","show_gear","show_skills"];
 
-    const modNum = (v) => (v <= 2 ? -2 : v === 3 ? -1 : v === 4 ? 0 : v <= 6 ? 1 : 2);
+    const modNum = (v) => {
+      const n = Number(v);
+      if (Number.isNaN(n)) return 0;
+      if (n <= 2) return -2;
+      if (n === 3) return -1;
+      if (n === 4) return 0;
+      if (n <= 6) return 1;
+      if (n <= 8) return 2;
+      return Math.floor((n - 3) / 2);
+    };
     const fmt = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
     function calcRow(r) {
-      const base = Number(document.getElementById(r.stat)?.value || 3);
+      const statId = r.stat === "int" ? "intel" : r.stat;
+      const base = Number(document.getElementById(statId)?.value || 3);
       const baseMod = modNum(base);
       if (!r.has_bonus) return fmt(baseMod);
       const raw = String(r.bonus || "").trim();
